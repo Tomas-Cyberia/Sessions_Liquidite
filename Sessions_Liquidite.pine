@@ -7,9 +7,9 @@
 // La liquidité est celle de l'ICT et du SMC (leçon 14) : les stops supposés au-delà des sommets et des creux,
 // déduits des prix seuls. Ce n'est pas de l'order flow : ni carnet d'ordres, ni volume acheteur ou vendeur, ni delta.
 // Il tient dans la deuxième place du plan gratuit, à côté d'EMA · RSI.
-indicator("Sessions · Liquidité 1.0", shorttitle = "Sessions·Liquidité 1.0", overlay = true, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500, max_bars_back = 300)
+indicator("Sessions · Liquidité 1.1", shorttitle = "Sessions·Liquidité 1.1", overlay = true, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500, max_bars_back = 300)
 
-// Version 1.0 : voir le journal des versions dans le README.
+// Version 1.1 : voir le journal des versions dans le README.
 TZ  = "Europe/Paris"
 DAY = 86400000
 
@@ -165,6 +165,16 @@ readable(color c) =>
             out := color.rgb(math.round(color.r(out) + (255 - color.r(out)) * 0.1), math.round(color.g(out) + (255 - color.g(out)) * 0.1), math.round(color.b(out) + (255 - color.b(out)) * 0.1))
     out
 
+// Les couleurs de texte qui servent tout au long de l'historique, calculées une seule fois.
+var color TX_SES  = readable(color.new(C_INK, 45))
+var color TX_BULL = readable(C_BULL)
+var color TX_BEAR = readable(C_BEAR)
+var color TX_CTR  = readable(color.new(chart.fg_color, 55))
+
+// Le plan gratuit accorde 0,5 seconde de calcul pour tout l'historique. Un dessin ne bouge donc que lorsqu'il change
+// (niveau pris, séance finie, plan clos) ou au bord droit du graphique, jamais à chaque bougie passée.
+atEdge = bar_index >= last_bar_index - 1
+
 // Prochain passage de la routine (8 h, 12 h 30, 18 h 30 à Paris, en semaine) à partir de l'instant t.
 nextRoutine(int t) =>
     int res = na
@@ -242,17 +252,31 @@ vol1 = na(volume) or volume <= 0 ? 1.0 : volume
 
 // Tout ce qui vient d'une autre unité de temps est pris à la clôture de sa bougie précédente : rien ne repeint.
 // Sens : clôture daily de la veille au-dessus (achats) ou au-dessous (ventes) de son EMA 200.
-[dUp, dDn, dOk, pdh, pdl, adr] = request.security(syminfo.tickerid, "D", [close[1] > ta.ema(close, 200)[1], close[1] < ta.ema(close, 200)[1], not na(ta.ema(close, 200)[1]), high[1], low[1], ta.sma(high - low, 14)[1]], lookahead = barmerge.lookahead_on)
+dayCtx() =>
+    float e = ta.ema(close, 200)
+    float a = ta.sma(high - low, 14)
+    [close[1] > e[1], close[1] < e[1], not na(e[1]), high[1], low[1], a[1]]
+
+weekCtx() =>
+    float e = ta.ema(close, 200)
+    [high[1], low[1], close[1] > e[1], close[1] < e[1]]
+
+hourCtx() =>
+    float e = ta.ema(close, 200)
+    [close[1] > e[1], close[1] < e[1]]
+
+[dUp, dDn, dOk, pdh, pdl, adr] = request.security(syminfo.tickerid, "D", dayCtx(), lookahead = barmerge.lookahead_on)
 // Au-dessus du daily, la demande porte sur une unité plus petite : TradingView n'en rend qu'une bougie, le sens n'est pas fiable.
 // Sans 200 jours d'historique, l'EMA 200 n'existe pas : le sens est inconnu, et aucun sweep n'a de plan.
 dKnown = dOk and tfSec <= 86400
-[pwh, pwl, wUp, wDn] = request.security(syminfo.tickerid, "W", [high[1], low[1], close[1] > ta.ema(close, 200)[1], close[1] < ta.ema(close, 200)[1]], lookahead = barmerge.lookahead_on)
+[pwh, pwl, wUp, wDn] = request.security(syminfo.tickerid, "W", weekCtx(), lookahead = barmerge.lookahead_on)
 [pmh, pml] = request.security(syminfo.tickerid, "M", [high[1], low[1]], lookahead = barmerge.lookahead_on)
-[h1Up, h1Dn] = request.security(syminfo.tickerid, "60", [close[1] > ta.ema(close, 200)[1], close[1] < ta.ema(close, 200)[1]], lookahead = barmerge.lookahead_on)
+[h1Up, h1Dn] = request.security(syminfo.tickerid, "60", hourCtx(), lookahead = barmerge.lookahead_on)
 
 // Zones H4 de la bougie qui vient de clôturer, la bougie 3 : le FVG entre la bougie 1 et la 3, et l'order block,
 // la dernière bougie contraire, de la bougie 1 aux quatre qui la précèdent. Mêmes règles que la variante D du test.
 h4Zones() =>
+    float e     = ta.ema(close, 200)
     bool  dnGap = low[3] > high[1]
     bool  upGap = high[3] < low[1]
     float sT = na
@@ -275,7 +299,7 @@ h4Zones() =>
                 dB := low[j]
                 dX := time[j]
                 break
-    [dnGap ? low[3] : na, dnGap ? high[1] : na, upGap ? low[1] : na, upGap ? high[3] : na, time[2], sT, sB, sX, dT, dB, dX, close[1], close[1] > ta.ema(close, 200)[1], close[1] < ta.ema(close, 200)[1], time, time_close[1]]
+    [dnGap ? low[3] : na, dnGap ? high[1] : na, upGap ? low[1] : na, upGap ? high[3] : na, time[2], sT, sB, sX, dT, dB, dX, close[1], close[1] > e[1], close[1] < e[1], time, time_close[1]]
 
 [gSupT, gSupB, gDemT, gDemB, gapX, obSupT, obSupB, obSupX, obDemT, obDemB, obDemX, h4Close, h4Up, h4Dn, h4T, h4Born] = request.security(syminfo.tickerid, "240", h4Zones(), lookahead = barmerge.lookahead_on)
 newH4 = h4T != h4T[1]
@@ -317,27 +341,38 @@ var label nO = na
 inA = inSes(sA)
 inL = inSes(sL)
 inN = inSes(sN)
-inO = inSes(sO)
+inO = onO and inSes(sO)
 
 sesBox(bool on, bool inNow, bool inPrev, box cur) =>
     box b = cur
+    var float t = na
+    var float u = na
     if showSes and intraday and on and inNow
         if not inPrev or na(b)
+            t := high
+            u := low
             b := box.new(bar_index, high, bar_index, low, border_color = color(na), bgcolor = color.new(C_SES, T_SES))
             sesBoxes.push(b)
         else
-            b.set_right(bar_index)
-            b.set_top(math.max(b.get_top(), high))
-            b.set_bottom(math.min(b.get_bottom(), low))
+            if atEdge
+                b.set_right(bar_index)
+            if high > t
+                t := high
+                b.set_top(t)
+            if low < u
+                u := low
+                b.set_bottom(u)
+    else if inPrev and not na(b)
+        b.set_right(bar_index - 1)
     b
 
 sesName(bool on, bool inNow, bool inPrev, label cur, box b, string name) =>
     label l = cur
     if showSes and intraday and on and inNow
         if not inPrev or na(l)
-            l := label.new(bar_index, b.get_top(), name, color = color(na), textcolor = readable(color.new(C_INK, 45)), style = label.style_label_lower_left, size = size.small)
+            l := label.new(bar_index, b.get_top(), name, color = color(na), textcolor = TX_SES, style = label.style_label_lower_left, size = size.small)
             sesLabels.push(l)
-        else
+        else if high >= b.get_top()
             l.set_y(b.get_top())
     l
 
@@ -377,6 +412,7 @@ hlRetire(string ses) =>
     if hlLine.size() > 0
         for i = hlLine.size() - 1 to 0
             if hlSes.get(i) == ses
+                hlLine.get(i).set_x2(bar_index - 1)
                 hlLine.get(i).set_color(color.new(C_LIQ, 65))
                 keepLine(hlHist, hlLine.get(i), HL_CAP)
                 hlLine.remove(i)
@@ -451,6 +487,7 @@ pocRetire(string ses) =>
         for i = pcLine.size() - 1 to 0
             if pcSes.get(i) == ses
                 line l = pcLine.get(i)
+                l.set_x2(bar_index - 1)
                 l.set_color(color.new(C_INK, 75))
                 keepLine(pcHist, l, PC_CAP)
                 pcLine.remove(i)
@@ -507,11 +544,17 @@ newLevel(array<line> arr, float y, int w) =>
 holdLevel(line l, bool taken, bool isHigh) =>
     bool hit = false
     if not na(l) and not taken
-        l.set_x2(bar_index)
         if isHigh ? high > l.get_y1() : low < l.get_y1()
             hit := true
             l.set_color(color.new(C_LIQ, 65))
+        if hit or atEdge
+            l.set_x2(bar_index)
     hit
+
+// Un niveau remplacé avant d'être pris s'arrête à la bougie précédente.
+endLevel(line l, bool taken) =>
+    if not na(l) and not taken
+        l.set_x2(bar_index - 1)
 
 lvlAlert(bool hit, string name, line l) =>
     if hit and alLvl
@@ -519,6 +562,10 @@ lvlAlert(bool hit, string name, line l) =>
 
 if intraday and barstate.isconfirmed
     if newDay
+        if showDay
+            endLevel(lDh, tDh)
+            endLevel(lDl, tDl)
+        endLevel(oD, false)
         // Les séances et les niveaux plus anciens que les jours affichés sont effacés.
         while sesBoxes.size() > 4 * nDays
             sesBoxes.shift().delete()
@@ -534,6 +581,10 @@ if intraday and barstate.isconfirmed
         if showOpen
             oD := keepLine(dayOpens, line.new(bar_index, open, bar_index, open, color = color.new(C_INK, 40), style = line.style_dotted, width = 1), OPEN_CAP)
     if newWeek
+        endLevel(oW, false)
+        if showWeek
+            endLevel(lWh, tWh)
+            endLevel(lWl, tWl)
         if showWeek
             // On garde la semaine en cours et la précédente.
             while weekLines.size() > 2
@@ -545,6 +596,8 @@ if intraday and barstate.isconfirmed
         if showOpen
             oW := keepLine(weekOpens, line.new(bar_index, open, bar_index, open, color = color.new(C_INK, 40), style = line.style_dotted, width = 2), 2)
     if newMonth and showMonth
+        endLevel(lMh, tMh)
+        endLevel(lMl, tMl)
         while monthLines.size() > 2
             monthLines.shift().delete()
         lMh := newLevel(monthLines, pmh, 3)
@@ -583,9 +636,9 @@ if intraday and barstate.isconfirmed
         takenLo := addName(takenLo, "Bas S-1")
     if hMl
         takenLo := addName(takenLo, "Bas M-1")
-    if not na(oD)
+    if atEdge and not na(oD)
         oD.set_x2(bar_index)
-    if not na(oW)
+    if atEdge and not na(oW)
         oW.set_x2(bar_index)
 
     // Séances : à la fin, leur haut et leur bas partent vers la droite ; au début, ceux de la veille s'arrêtent.
@@ -608,8 +661,10 @@ if intraday and barstate.isconfirmed
     if hlLine.size() > 0
         for i = hlLine.size() - 1 to 0
             line l = hlLine.get(i)
-            l.set_x2(bar_index)
-            if hlSide.get(i) == 1 ? high > l.get_y1() : low < l.get_y1()
+            bool hit = hlSide.get(i) == 1 ? high > l.get_y1() : low < l.get_y1()
+            if hit or atEdge
+                l.set_x2(bar_index)
+            if hit
                 l.set_color(color.new(C_LIQ, 65))
                 takeSes := true
                 if hlSide.get(i) == 1
@@ -644,8 +699,10 @@ if intraday and barstate.isconfirmed
     if pcLine.size() > 0
         for i = pcLine.size() - 1 to 0
             line l = pcLine.get(i)
-            l.set_x2(bar_index)
-            if low <= l.get_y1() and high >= l.get_y1()
+            bool hit = low <= l.get_y1() and high >= l.get_y1()
+            if hit or atEdge
+                l.set_x2(bar_index)
+            if hit
                 l.set_color(color.new(C_INK, 75))
                 keepLine(pcHist, l, PC_CAP)
                 pcLine.remove(i)
@@ -722,25 +779,29 @@ if barstate.isconfirmed and zoneOk
         newZone(-1, obSupT, obSupB, obSupX, true)
         newZone(1, gDemT, gDemB, gapX, false)
         newZone(1, obDemT, obDemB, obDemX, true)
-    int nSup = 0
-    int nDem = 0
-    if zones.size() > 0
-        for i = zones.size() - 1 to 0
-            Zone z = zones.get(i)
-            if not na(z.bx)
-                bool shown = (z.side == 1 ? nDem : nSup) < zoneN
-                if z.side == 1
-                    nDem += 1
-                else
-                    nSup += 1
-                color c = z.side == 1 ? C_BULL : C_BEAR
-                z.shown := shown
-                z.bx.set_right(time)
-                z.bx.set_bgcolor(shown ? color.new(c, T_ZONE) : color(na))
-                z.bx.set_border_color(shown and z.isOb ? color.new(c, 55) : color(na))
-            if not z.touched and dKnown and (z.side == 1 ? dUp : dDn) and (z.side == 1 ? low <= z.top and close >= z.bot : high >= z.bot and close <= z.top)
-                z.touched := true
-                zoneTouch := true
+        // Les zones affichées, les plus récentes de chaque côté : le choix ne change qu'ici.
+        int nSup = 0
+        int nDem = 0
+        if zones.size() > 0
+            for i = zones.size() - 1 to 0
+                Zone z = zones.get(i)
+                if not na(z.bx)
+                    bool shown = (z.side == 1 ? nDem : nSup) < zoneN
+                    if z.side == 1
+                        nDem += 1
+                    else
+                        nSup += 1
+                    if shown != z.shown
+                        color c = z.side == 1 ? C_BULL : C_BEAR
+                        z.shown := shown
+                        z.bx.set_bgcolor(shown ? color.new(c, T_ZONE) : color(na))
+                        z.bx.set_border_color(shown and z.isOb ? color.new(c, 55) : color(na))
+    for z in zones
+        if atEdge and z.shown and not na(z.bx)
+            z.bx.set_right(time)
+        if not z.touched and dKnown and (z.side == 1 ? dUp : dDn) and (z.side == 1 ? low <= z.top and close >= z.bot : high >= z.bot and close <= z.top)
+            z.touched := true
+            zoneTouch := true
     if zoneTouch and alZone
         alert(syminfo.ticker + " : le prix touche une zone H4, dans le sens de l'EMA 200 daily", alert.freq_once_per_bar_close)
 
@@ -787,8 +848,8 @@ var array<line>  planHist  = array.new<line>()
 // Le repère d'un sweep, au bout de la mèche : BSL quand un sommet est pris (la liquidité acheteuse), SSL quand un
 // creux est pris (la liquidité vendeuse). En couleur dans le sens de l'EMA 200 daily, en gris à contre-sens.
 mark(bool isHigh, bool inTrend, string tip) =>
-    color col = inTrend ? (isHigh ? C_BEAR : C_BULL) : color.new(chart.fg_color, 55)
-    keepLabel(swLabels, label.new(bar_index, isHigh ? high : low, isHigh ? "BSL" : "SSL", color = color(na), textcolor = readable(col), style = isHigh ? label.style_label_down : label.style_label_up, size = size.small, tooltip = tip), 200)
+    color col = inTrend ? (isHigh ? TX_BEAR : TX_BULL) : TX_CTR
+    keepLabel(swLabels, label.new(bar_index, isHigh ? high : low, isHigh ? "BSL" : "SSL", color = color(na), textcolor = col, style = isHigh ? label.style_label_down : label.style_label_up, size = size.small, tooltip = tip), 200)
 
 // ─── Plans de trade ─────────────────────────────────────────────────────────
 // États : 0 ordre en attente, 1 en cours, 2 terminé, 3 raté (le prix est passé avant la pose),
@@ -932,9 +993,10 @@ if barstate.isconfirmed
             Plan p = plans.get(i)
             int prev = p.state
             step(p)
-            p.lE.set_x2(bar_index)
-            p.lS.set_x2(bar_index)
-            p.lT.set_x2(bar_index)
+            if p.state >= 2 or atEdge
+                p.lE.set_x2(bar_index)
+                p.lS.set_x2(bar_index)
+                p.lT.set_x2(bar_index)
             if prev == 0 and (p.state == 1 or p.state == 2) and alFill
                 alert(syminfo.ticker + " : " + (p.side == 1 ? "achat" : "vente") + " exécuté à " + px(p.fill) + ", stop " + px(p.stop) + ", objectif " + px(p.target), alert.freq_once_per_bar_close)
             if p.state >= 2
@@ -961,7 +1023,7 @@ if barstate.isconfirmed
                         lossN += 1
                     stMax := math.max(stMax, stCur)
                     if showRes
-                        keepLabel(resLabels, label.new(bar_index, p.exitPx, frR(r, "+0.#;-0.#"), color = color(na), textcolor = readable(r > 0 ? C_BULL : C_BEAR), style = label.style_label_left, size = size.small), 40)
+                        keepLabel(resLabels, label.new(bar_index, p.exitPx, frR(r, "+0.#;-0.#"), color = color(na), textcolor = r > 0 ? TX_BULL : TX_BEAR, style = label.style_label_left, size = size.small), 40)
                     if alExit
                         alert(syminfo.ticker + " : plan clos, " + (r > 0 ? "objectif atteint, " : "stop touché, ") + frR(r, "+0.#;-0.#") + (r < 0 and lossN >= 2 ? ". Deuxième perte du jour : feu rouge, plus d'ordre aujourd'hui (leçon 18)." : ""), alert.freq_once_per_bar_close)
                 keepLine(planHist, p.lE, 60)
@@ -1079,11 +1141,12 @@ if barstate.isconfirmed
             line l = eqLines.get(i)
             bool hit = eqSide.get(i) == 1 ? high > l.get_y1() : low < l.get_y1()
             if hit or i < eqLines.size() - 6
+                l.set_x2(bar_index - 1)
                 l.set_color(color.new(C_LIQ, 65))
                 keepLine(eqHist, l, 40)
                 eqLines.remove(i)
                 eqSide.remove(i)
-            else
+            else if atEdge
                 l.set_x2(bar_index)
 
 // ─── Structure : BOS et CHoCH ───────────────────────────────────────────────

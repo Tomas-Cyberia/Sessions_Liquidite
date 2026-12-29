@@ -4,7 +4,7 @@
 
 **Le court terme, en intraday.** Les séances, la liquidité au sens ICT et SMC, les zones H4 et les plans de la stratégie d'école de Cyberia, dans un seul indicateur TradingView, pour le forex, l'or, la crypto et les indices.
 
-Version 1.0 · [le guide complet](GUIDE.md) · [les versions](#versions)
+Version 1.1 · [le guide complet](GUIDE.md) · [les versions](#versions)
 
 ![Aperçu](https://cyberiaclub.fr/images/indicateurs/sessions-liquidite.webp)
 
@@ -124,6 +124,8 @@ Les réglages par défaut suivent la leçon 16. À changer seulement si besoin :
 Tout le détail, réglage par réglage : [le guide complet](GUIDE.md).
 
 ## Versions
+
+**1.1** · 29 décembre 2026 · Un script allégé, pour tenir dans le temps de calcul du plan gratuit de TradingView (0,5 seconde). Les règles, les plans, les alertes et les réglages ne changent pas.
 
 **1.0** · 7 novembre 2026 · Première version publique : les séances et leur POC ; la liquidité au sens ICT et SMC, avec la cible de liquidité ; les zones H4 ; la structure et le VWAP en option ; les sweeps BSL et SSL et les plans de la stratégie d'école, avec leur taille de position ; le bilan, le feu rouge et les alertes.
 

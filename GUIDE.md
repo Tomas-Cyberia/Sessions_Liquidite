@@ -10,7 +10,7 @@ La liquidité dont il parle est celle de l'ICT et du SMC, lue sur les prix seuls
 2. Remplace tout le contenu par celui de `Sessions_Liquidite.pine`, puis **Enregistrer** et **Ajouter au graphique**.
 3. Dans les paramètres, groupe **6 · Taille de position**, entre ton capital, la devise de ton compte et ton risque par trade.
 
-Le numéro de version est dans le nom de l'indicateur, en haut à gauche du graphique : « Sessions·Liquidité 1.0 ». Après une mise à jour du script, retire l'indicateur du graphique puis remets-le. Sinon, TradingView garde les anciens réglages de l'indicateur déjà posé.
+Le numéro de version est dans le nom de l'indicateur, en haut à gauche du graphique : « Sessions·Liquidité 1.1 ». Après une mise à jour du script, retire l'indicateur du graphique puis remets-le. Sinon, TradingView garde les anciens réglages de l'indicateur déjà posé.
 
 ## Ce qui s'affiche par défaut
 
